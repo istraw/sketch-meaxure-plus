@@ -8,6 +8,7 @@ import { logger } from "../common/logger";
 import { LayerData } from "../interfaces";
 import { parseColor } from "../helpers/styles";
 import { LayerPlaceholder } from "./layers";
+import { callNative } from "../../sketch/compat";
 
 
 export interface TintInfo {
@@ -76,9 +77,26 @@ export function applyTintToSMGradient(gradient: SMGradient, tintColor: string): 
 }
 
 export function getTintInfo(layer: Layer): LayerPlaceholder {
-    if (layer.type !== sketch.Types.Group || !layer.style.fills || !layer.style.fills.length) return null;
-    let fills = layer.style.fills.filter(f => f.enabled);
-    if (!fills.length) return null;
-    let tint = <TintInfo>{ color: fills[0].color, stopLayerID: layer.id };
+    if (layer.type !== sketch.Types.Group) return null;
+    let fill = getTintFill(layer.style);
+    if (!fill) return null;
+    let tint = <TintInfo>{ color: fill.color, stopLayerID: layer.id };
     return LayerPlaceholder.fromTint(tint);
+}
+
+export function getTintFill(style: Style): Fill | undefined {
+    if (!style) return undefined;
+    // Modern Sketch separates container backgrounds (fills) from tints.
+    // An absent tint must not fall back to a white container background.
+    if ('tint' in style) {
+        let tint = (style as any).tint as Fill;
+        return tint && tint.enabled ? tint : undefined;
+    }
+    // Older SDKs expose group tints through fills. New native models use
+    // layering type 1 for tints and type 0 for ordinary backgrounds.
+    return (style.fills || []).find(fill => {
+        if (!fill.enabled) return false;
+        let layeringType = callNative<number>(fill.sketchObject, 'layeringType', undefined);
+        return layeringType === undefined || layeringType === 1;
+    });
 }

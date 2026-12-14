@@ -11,7 +11,7 @@ import { parseColor, getFillsFromStyle, getBordersFromStyle, getLayerRadius, get
 import { SMFillData, SMShadow, shadowType } from "./interfaces";
 import { createBubble } from "./helpers/elements";
 import { Edge, EdgeVertical } from "../sketch/layer/alignment";
-import { applyTintToSMColor, applyTintToSMGradient } from "./export/tint";
+import { applyTintToSMColor, applyTintToSMGradient, getTintFill } from "./export/tint";
 
 export async function markProperties(position: Edge | EdgeVertical) {
     let selection = context.selection;
@@ -80,11 +80,8 @@ function findTint(layer: Layer): Fill {
     let tint: Fill;
     let parent = layer.parent as Group;
     while (parent && parent.type !== sketch.Types.Artboard && parent.type !== sketch.Types.Page) {
-        if (parent.style && parent.style.fills && parent.style.fills.length) {
-            let fills = parent.style.fills.filter(f => f.enabled);
-            if (!fills.length) continue;
-            tint = fills[0];
-        }
+        let fill = getTintFill(parent.style);
+        if (fill) tint = fill;
         parent = parent.parent as Group;
     }
     return tint;
